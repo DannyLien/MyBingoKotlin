@@ -106,6 +106,13 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener, View.O
             override fun onBindViewHolder(holder: RoomHolder, position: Int, model: Room) {
                 holder.roomTitle.setText(model.title)
                 holder.roomAvatar.setImageResource(avatarIds.get(model.init?.avatarId!!))
+                holder.itemView.setOnClickListener {
+                    Intent(this@MainActivity, BingoActivity::class.java)
+                        .apply {
+                            putExtra("ROOM_ID", model.id)
+                            putExtra("IS_CREATOR", false)
+                        }.also { startActivity(it) }
+                }
             }
         }
         recy.adapter = adapter
@@ -143,6 +150,12 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener, View.O
                             FirebaseDatabase.getInstance().getReference("rooms")
                                 .child(roomId).child("id")
                                 .setValue(roomId)
+                            Intent(this@MainActivity, BingoActivity::class.java)
+                                .apply {
+                                    putExtra("ROOM_ID", roomId)
+                                    putExtra("IS_CREATOR", true)
+                                }
+                                .also { startActivity(it) }
                         }
                     })
             }

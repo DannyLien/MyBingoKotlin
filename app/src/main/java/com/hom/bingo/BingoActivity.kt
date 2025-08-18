@@ -1,6 +1,7 @@
 package com.hom.bingo
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -8,6 +9,9 @@ import androidx.core.view.WindowInsetsCompat
 import com.hom.bingo.databinding.ActivityBingoBinding
 
 class BingoActivity : AppCompatActivity() {
+    private val TAG: String? = BingoActivity::class.java.simpleName
+    private var isCreator: Boolean = false
+    private var roomId: String = ""
     private lateinit var binding: ActivityBingoBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,9 +25,11 @@ class BingoActivity : AppCompatActivity() {
             insets
         }
 
+        roomId = intent.getStringExtra("ROOM_ID").toString()
+        isCreator = intent.getBooleanExtra("IS_CREATOR", false)
+        Log.d(TAG, "onCreate: bingo-intent- ${roomId} , ${isCreator}")
 
     }
-
 
 
 }
