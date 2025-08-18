@@ -28,7 +28,7 @@ import com.google.firebase.database.ValueEventListener
 import com.hom.bingo.databinding.ActivityMainBinding
 import java.util.Arrays
 
-class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
+class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener, View.OnClickListener {
     private var member: Member? = null
     private val requestLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -44,6 +44,16 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
     private lateinit var auth: FirebaseAuth
     private lateinit var binding: ActivityMainBinding
 
+    val avatarIds = intArrayOf(
+        R.drawable.avatar_0,
+        R.drawable.avatar_1,
+        R.drawable.avatar_2,
+        R.drawable.avatar_3,
+        R.drawable.avatar_4,
+        R.drawable.avatar_5,
+        R.drawable.avatar_6,
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,6 +66,13 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
         }
         auth = FirebaseAuth.getInstance()
         findViews()
+        binding.avatar0.setOnClickListener(this)
+        binding.avatar1.setOnClickListener(this)
+        binding.avatar2.setOnClickListener(this)
+        binding.avatar3.setOnClickListener(this)
+        binding.avatar4.setOnClickListener(this)
+        binding.avatar5.setOnClickListener(this)
+        binding.avatar6.setOnClickListener(this)
     }
 
     private fun findViews() {
@@ -63,6 +80,7 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
         ivAvatar = binding.ivAvatar
         recy = binding.recyclerRoom
         groupAvatars = binding.groupAvatars
+        groupAvatars.visibility = View.GONE
     }
 
     fun setNickname(view: View) {
@@ -71,7 +89,11 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
         }
     }
 
-    fun setAvatar(view: View) {}
+    fun setAvatar(view: View) {
+        groupAvatars.visibility =
+            if (groupAvatars.visibility == View.GONE) View.VISIBLE else View.GONE
+    }
+
     fun setFab(view: View) {}
 
     override fun onStart() {
@@ -112,6 +134,9 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
                 member?.nickname?.also {
                     tvNickname.setText(it)
                 } ?: showNickDialog(it.uid, it.displayName)
+                member?.avatarId?.also {
+                    ivAvatar.setImageResource(avatarIds.get(it))
+                }
             }
         }
 
@@ -161,6 +186,26 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
             .setIsSmartLockEnabled(false)
             .build()
         requestLauncher.launch(signIn)
+    }
+
+    override fun onClick(v: View?) {
+        val clkId = v?.id
+        val selectId = when (clkId) {
+            R.id.avatar_0 -> 0
+            R.id.avatar_1 -> 1
+            R.id.avatar_2 -> 2
+            R.id.avatar_3 -> 3
+            R.id.avatar_4 -> 4
+            R.id.avatar_5 -> 5
+            R.id.avatar_6 -> 6
+            else -> 0
+        }
+        groupAvatars.visibility = View.GONE
+        user?.also {
+            FirebaseDatabase.getInstance().getReference("users")
+                .child(it.uid).child("avatarId")
+                .setValue(selectId)
+        }
     }
 
 }
