@@ -6,9 +6,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.firebase.database.FirebaseDatabase
 import com.hom.bingo.databinding.ActivityBingoBinding
 
 class BingoActivity : AppCompatActivity() {
+    private var NUMBER_COUNT: Int = 25
     private val TAG: String? = BingoActivity::class.java.simpleName
     private var isCreator: Boolean = false
     private var roomId: String = ""
@@ -28,6 +30,13 @@ class BingoActivity : AppCompatActivity() {
         roomId = intent.getStringExtra("ROOM_ID").toString()
         isCreator = intent.getBooleanExtra("IS_CREATOR", false)
         Log.d(TAG, "onCreate: bingo-intent- ${roomId} , ${isCreator}")
+
+        for (i in 0 until NUMBER_COUNT) {
+            val number = (i + 1).toString()
+            FirebaseDatabase.getInstance().getReference("rooms")
+                .child(roomId).child("numbers").child(number)
+                .setValue(false)
+        }
 
     }
 
