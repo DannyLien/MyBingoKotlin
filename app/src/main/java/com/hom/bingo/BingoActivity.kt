@@ -2,14 +2,27 @@ package com.hom.bingo
 
 import android.os.Bundle
 import android.util.Log
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.firebase.ui.database.FirebaseRecyclerAdapter
+import com.firebase.ui.database.FirebaseRecyclerOptions
 import com.google.firebase.database.FirebaseDatabase
 import com.hom.bingo.databinding.ActivityBingoBinding
+import com.hom.bingo.databinding.SignleButtonBinding
 
 class BingoActivity : AppCompatActivity() {
+    var numberMap = mutableMapOf<Int, NumberButton>()
+    var buttons = mutableListOf<NumberButton>()
+    private lateinit var adapter: FirebaseRecyclerAdapter<Boolean, NumberHolder>
+    private lateinit var tvInfo: TextView
+    private lateinit var recy: RecyclerView
     private var NUMBER_COUNT: Int = 25
     private val TAG: String? = BingoActivity::class.java.simpleName
     private var isCreator: Boolean = false
@@ -38,6 +51,68 @@ class BingoActivity : AppCompatActivity() {
                 .setValue(false)
         }
 
+        generRandomNumbers()
+        findViews()
+    }
+
+    private fun generRandomNumbers() {
+        var randomNumbers = mutableListOf<Int>()
+        for (i in 0 until NUMBER_COUNT) {
+            randomNumbers.add(i + 1)
+        }
+        randomNumbers.shuffle()
+
+        for (i in 0 until NUMBER_COUNT) {
+            val button = NumberButton(this)
+            button.apply {
+                number = randomNumbers.get(i)
+                text = randomNumbers.get(i).toString()
+                pos = i
+            }.also {
+                buttons.add(it)
+                numberMap.put(it.number, it)
+            }
+        }
+    }
+
+    private fun findViews() {
+        tvInfo = binding.tvInfo
+        recy = binding.recyclerBingo
+        recy.setHasFixedSize(true)
+        recy.layoutManager = GridLayoutManager(this, 5)
+        val query = FirebaseDatabase.getInstance().getReference("rooms")
+            .child(roomId).child("numbers").orderByKey()
+        val option = FirebaseRecyclerOptions.Builder<Boolean>()
+            .setQuery(query, Boolean::class.java).build()
+        adapter = object : FirebaseRecyclerAdapter<Boolean, NumberHolder>(option) {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): NumberHolder {
+                val v = SignleButtonBinding.inflate(
+                    LayoutInflater.from(parent.context), parent, false
+                )
+                return NumberHolder(v)
+            }
+
+            override fun onBindViewHolder(holder: NumberHolder, position: Int, model: Boolean) {
+                holder.ballView.setText(buttons.get(position).number.toString())
+                holder.ballView.isEnabled = !buttons.get(position).picked
+
+            }
+        }
+        recy.adapter = adapter
+    }
+
+    class NumberHolder(var view: SignleButtonBinding) : RecyclerView.ViewHolder(view.root) {
+        val ballView = view.buttonView
+    }
+
+    override fun onStart() {
+        super.onStart()
+        adapter.startListening()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        adapter.stopListening()
     }
 
 
