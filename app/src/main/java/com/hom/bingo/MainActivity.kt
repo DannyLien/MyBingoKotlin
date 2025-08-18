@@ -5,10 +5,12 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.Group
 import androidx.core.view.ViewCompat
@@ -19,11 +21,15 @@ import com.firebase.ui.auth.AuthUI.IdpConfig.EmailBuilder
 import com.firebase.ui.auth.AuthUI.IdpConfig.GoogleBuilder
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 import com.hom.bingo.databinding.ActivityMainBinding
 import java.util.Arrays
 
 class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
+    private var member: Member? = null
     private val requestLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -59,7 +65,12 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
         groupAvatars = binding.groupAvatars
     }
 
-    fun setNickname(view: View) {}
+    fun setNickname(view: View) {
+        user?.also {
+            showNickDialog(it.uid, tvNickname.text.toString())
+        }
+    }
+
     fun setAvatar(view: View) {}
     fun setFab(view: View) {}
 
@@ -94,6 +105,36 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
         return super.onCreateOptionsMenu(menu)
     }
 
+    val nickListener = object : ValueEventListener {
+        override fun onDataChange(snapshot: DataSnapshot) {
+            member = snapshot.getValue(Member::class.java)
+            user?.also {
+                member?.nickname?.also {
+                    tvNickname.setText(it)
+                } ?: showNickDialog(it.uid, it.displayName)
+            }
+        }
+
+        override fun onCancelled(error: DatabaseError) {
+        }
+    }
+
+    private fun showNickDialog(uid: String, name: String?) {
+        val nickText = EditText(this)
+        nickText.setText(name)
+        AlertDialog.Builder(this)
+            .setTitle(" Nick Name ")
+            .setMessage(" Enter Nick Name ")
+            .setView(nickText)
+            .setPositiveButton("OK") { _, _ ->
+                FirebaseDatabase.getInstance().getReference("users")
+                    .child(uid).child("nickname")
+                    .setValue(nickText.text.toString())
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     override fun onAuthStateChanged(p0: FirebaseAuth) {
         user = p0.currentUser
         user?.also {
@@ -103,7 +144,8 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener {
             FirebaseDatabase.getInstance().getReference("users")
                 .child(it.uid).child("displayName")
                 .setValue(it.displayName)
-
+            FirebaseDatabase.getInstance().getReference("users")
+                .child(it.uid).addValueEventListener(nickListener)
         } ?: signUp()
     }
 
