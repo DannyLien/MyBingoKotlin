@@ -2,6 +2,9 @@ package com.hom.bingo
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -22,9 +25,32 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-
     }
 
+    fun setNickname(view:View){}
+    fun setAvatar(view:View){}
+    fun setFab(view:View){}
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        val menuId = item.itemId
+        when (menuId) {
+            R.id.action_signout -> {
+
+                true
+            }
+
+            R.id.action_exit -> {
+                finish()
+                true
+            }
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        menuInflater.inflate(R.menu.menu_main, menu)
+        return super.onCreateOptionsMenu(menu)
+    }
 
 }
 
