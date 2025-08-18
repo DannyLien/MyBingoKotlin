@@ -11,8 +11,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.firebase.ui.common.ChangeEventType
 import com.firebase.ui.database.FirebaseRecyclerAdapter
 import com.firebase.ui.database.FirebaseRecyclerOptions
+import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.FirebaseDatabase
 import com.hom.bingo.databinding.ActivityBingoBinding
 import com.hom.bingo.databinding.SignleButtonBinding
@@ -95,7 +97,25 @@ class BingoActivity : AppCompatActivity() {
             override fun onBindViewHolder(holder: NumberHolder, position: Int, model: Boolean) {
                 holder.ballView.setText(buttons.get(position).number.toString())
                 holder.ballView.isEnabled = !buttons.get(position).picked
+                holder.itemView.setOnClickListener {
+                    val number = buttons.get(position).number.toString()
+                    FirebaseDatabase.getInstance().getReference("rooms")
+                        .child(roomId).child("numbers").child(number)
+                        .setValue(true)
+                }
+            }
 
+            override fun onChildChanged(
+                type: ChangeEventType, snapshot: DataSnapshot, newIndex: Int, oldIndex: Int
+            ) {
+                super.onChildChanged(type, snapshot, newIndex, oldIndex)
+                if (type == ChangeEventType.CHANGED) {
+                    val myKey:Int = snapshot.key?.toInt()!!
+                    val myPos:Int = numberMap.get(myKey)?.pos!!.toInt()
+                    val holder = recy.findViewHolderForAdapterPosition(myPos!!) as NumberHolder
+                    holder.ballView.isEnabled = false
+                    numberMap.get(myKey)?.picked = true
+                }
             }
         }
         recy.adapter = adapter
@@ -113,6 +133,7 @@ class BingoActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         adapter.stopListening()
+        adapter.notifyDataSetChanged()
     }
 
 
