@@ -2,9 +2,11 @@ package com.hom.bingo
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
@@ -15,20 +17,26 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.Group
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.firebase.ui.auth.AuthUI
 import com.firebase.ui.auth.AuthUI.IdpConfig.EmailBuilder
 import com.firebase.ui.auth.AuthUI.IdpConfig.GoogleBuilder
+import com.firebase.ui.database.FirebaseRecyclerAdapter
+import com.firebase.ui.database.FirebaseRecyclerOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import com.hom.bingo.databinding.ActivityMainBinding
+import com.hom.bingo.databinding.RowRoomViewBinding
 import java.util.Arrays
 
 class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener, View.OnClickListener {
+    private lateinit var adapter: FirebaseRecyclerAdapter<Room, RoomHolder>
     private var member: Member? = null
     private val requestLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -81,6 +89,31 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener, View.O
         recy = binding.recyclerRoom
         groupAvatars = binding.groupAvatars
         groupAvatars.visibility = View.GONE
+        recy.setHasFixedSize(true)
+        recy.layoutManager = GridLayoutManager(this, 1)
+        val query = FirebaseDatabase.getInstance().getReference("rooms")
+            .limitToLast(30)
+        val option = FirebaseRecyclerOptions.Builder<Room>()
+            .setQuery(query, Room::class.java).build()
+        adapter = object : FirebaseRecyclerAdapter<Room, RoomHolder>(option) {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RoomHolder {
+                val v = RowRoomViewBinding.inflate(
+                    LayoutInflater.from(parent.context), parent, false
+                )
+                return RoomHolder(v)
+            }
+
+            override fun onBindViewHolder(holder: RoomHolder, position: Int, model: Room) {
+                holder.roomTitle.setText(model.title)
+                holder.roomAvatar.setImageResource(avatarIds.get(model.init?.avatarId!!))
+            }
+        }
+        recy.adapter = adapter
+    }
+
+    class RoomHolder(var view: RowRoomViewBinding) : RecyclerView.ViewHolder(view.root) {
+        val roomTitle = view.rowRoomTitle
+        val roomAvatar = view.rowRoomAvatar
     }
 
     fun setNickname(view: View) {
@@ -94,16 +127,40 @@ class MainActivity : AppCompatActivity(), FirebaseAuth.AuthStateListener, View.O
             if (groupAvatars.visibility == View.GONE) View.VISIBLE else View.GONE
     }
 
-    fun setFab(view: View) {}
+    fun setFab(view: View) {
+        val roomText = EditText(this)
+        roomText.setText(" Room")
+        AlertDialog.Builder(this)
+            .setTitle(" Room Title ")
+            .setMessage(" Enter Room Title ")
+            .setView(roomText)
+            .setPositiveButton("OK") { _, _ ->
+                val room = Room(roomText.text.toString(), member)
+                FirebaseDatabase.getInstance().getReference("rooms")
+                    .push().setValue(room, object : DatabaseReference.CompletionListener {
+                        override fun onComplete(error: DatabaseError?, ref: DatabaseReference) {
+                            val roomId = ref.key.toString()
+                            FirebaseDatabase.getInstance().getReference("rooms")
+                                .child(roomId).child("id")
+                                .setValue(roomId)
+                        }
+                    })
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
     override fun onStart() {
         super.onStart()
         auth.addAuthStateListener(this)
+        adapter.startListening()
     }
 
     override fun onStop() {
         super.onStop()
         auth.removeAuthStateListener(this)
+        adapter.stopListening()
+        adapter.notifyDataSetChanged()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
