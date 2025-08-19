@@ -133,14 +133,50 @@ class BingoActivity : AppCompatActivity() {
                     val holder = recy.findViewHolderForAdapterPosition(myPos!!) as NumberHolder
                     holder.ballView.isEnabled = false
                     numberMap.get(myKey)?.picked = true
-                }
-                if (myTurn) {
-                    FirebaseDatabase.getInstance().getReference("rooms")
-                        .child(roomId).child("status")
-                        .setValue(if (isCreator) Room.STATUS_JOINTED_TURN else Room.STATUS_CREATED_TURN)
-                }
+                    // 換人選號
+                    if (myTurn) {
+                        FirebaseDatabase.getInstance().getReference("rooms")
+                            .child(roomId).child("status")
+                            .setValue(if (isCreator) Room.STATUS_JOINTED_TURN else Room.STATUS_CREATED_TURN)
+                    }
+                    // 賓果計算
+                    var nums = mutableListOf<Int>()
+                    var sum = 0
+                    var bingo = 0
+                    for (i in 0 until NUMBER_COUNT) {
+                        nums.add(if (buttons.get(i).picked) 1 else 0)
+                    }
+                    for (i in 0 until 5) {
+                        sum = 0
+                        for (j in 0 until 5) {
+                            sum += nums[i * 5 + j]
+                        }
+                        bingo += if (sum == 5) 1 else 0
+                        sum = 0
+                        for (j in 0 until 5) {
+                            sum += nums[j * 5 + i]
+                        }
+                        bingo += if (sum == 5) 1 else 0
+                    }
+                    //反斜線
+                    sum = 0
+                    for (i in 0..4) {
+                        sum += nums[i * 6]
+                    }
+                    bingo += if (sum == 5) 1 else 0
+                    //斜線
+                    sum = 0
+                    for (i in 0..4) {
+                        sum += nums[20 - i * 4]
+                    }
+                    bingo += if (sum == 5) 1 else 0
+                    if (bingo > 0) {
+                        Log.d(TAG, "onChildChanged: bingo-calude- ${bingo}")
 
+                    }
+                }
             }
+
         }
         recy.adapter = adapter
     }
