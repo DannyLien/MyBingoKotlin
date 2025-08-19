@@ -15,7 +15,9 @@ import com.firebase.ui.common.ChangeEventType
 import com.firebase.ui.database.FirebaseRecyclerAdapter
 import com.firebase.ui.database.FirebaseRecyclerOptions
 import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 import com.hom.bingo.databinding.ActivityBingoBinding
 import com.hom.bingo.databinding.SignleButtonBinding
 
@@ -28,6 +30,11 @@ class BingoActivity : AppCompatActivity() {
     private var NUMBER_COUNT: Int = 25
     private val TAG: String? = BingoActivity::class.java.simpleName
     private var isCreator: Boolean = false
+    private var myTurn: Boolean = false
+        set(value) {
+            field = value
+            tvInfo.setText(if (value) "請選號" else "等對手選號")
+        }
     private var roomId: String = ""
     private lateinit var binding: ActivityBingoBinding
 
@@ -46,11 +53,20 @@ class BingoActivity : AppCompatActivity() {
         isCreator = intent.getBooleanExtra("IS_CREATOR", false)
         Log.d(TAG, "onCreate: bingo-intent- ${roomId} , ${isCreator}")
 
-        for (i in 0 until NUMBER_COUNT) {
-            val number = (i + 1).toString()
+        if (isCreator) {
+            for (i in 0 until NUMBER_COUNT) {
+                val number = (i + 1).toString()
+                FirebaseDatabase.getInstance().getReference("rooms")
+                    .child(roomId).child("numbers").child(number)
+                    .setValue(false)
+            }
             FirebaseDatabase.getInstance().getReference("rooms")
-                .child(roomId).child("numbers").child(number)
-                .setValue(false)
+                .child(roomId).child("status")
+                .setValue(Room.STATUS_CREATOR)
+        } else {
+            FirebaseDatabase.getInstance().getReference("rooms")
+                .child(roomId).child("status")
+                .setValue(Room.STATUS_JOINIER)
         }
 
         generRandomNumbers()
@@ -98,10 +114,12 @@ class BingoActivity : AppCompatActivity() {
                 holder.ballView.setText(buttons.get(position).number.toString())
                 holder.ballView.isEnabled = !buttons.get(position).picked
                 holder.itemView.setOnClickListener {
-                    val number = buttons.get(position).number.toString()
-                    FirebaseDatabase.getInstance().getReference("rooms")
-                        .child(roomId).child("numbers").child(number)
-                        .setValue(true)
+                    if (myTurn) {
+                        val number = buttons.get(position).number.toString()
+                        FirebaseDatabase.getInstance().getReference("rooms")
+                            .child(roomId).child("numbers").child(number)
+                            .setValue(true)
+                    }
                 }
             }
 
@@ -110,12 +128,18 @@ class BingoActivity : AppCompatActivity() {
             ) {
                 super.onChildChanged(type, snapshot, newIndex, oldIndex)
                 if (type == ChangeEventType.CHANGED) {
-                    val myKey:Int = snapshot.key?.toInt()!!
-                    val myPos:Int = numberMap.get(myKey)?.pos!!.toInt()
+                    val myKey: Int = snapshot.key?.toInt()!!
+                    val myPos: Int = numberMap.get(myKey)?.pos!!.toInt()
                     val holder = recy.findViewHolderForAdapterPosition(myPos!!) as NumberHolder
                     holder.ballView.isEnabled = false
                     numberMap.get(myKey)?.picked = true
                 }
+                if (myTurn) {
+                    FirebaseDatabase.getInstance().getReference("rooms")
+                        .child(roomId).child("status")
+                        .setValue(if (isCreator) Room.STATUS_JOINTED_TURN else Room.STATUS_CREATED_TURN)
+                }
+
             }
         }
         recy.adapter = adapter
@@ -128,12 +152,54 @@ class BingoActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         adapter.startListening()
+        FirebaseDatabase.getInstance().getReference("rooms")
+            .child(roomId).child("status")
+            .addValueEventListener(statusListener)
     }
 
     override fun onStop() {
         super.onStop()
         adapter.stopListening()
         adapter.notifyDataSetChanged()
+    }
+
+    val statusListener = object : ValueEventListener {
+        override fun onDataChange(snapshot: DataSnapshot) {
+            if (snapshot.getValue() != null) {
+                val status = snapshot.getValue() as Long
+                when (status.toInt()) {
+                    Room.STATUS_INIT -> true
+                    Room.STATUS_CREATOR -> {
+                        tvInfo.setText("等對手")
+                        true
+                    }
+
+                    Room.STATUS_JOINIER -> {
+                        tvInfo.setText("對手已經加入")
+                        FirebaseDatabase.getInstance().getReference("rooms")
+                            .child(roomId).child("status")
+                            .setValue(Room.STATUS_CREATED_TURN)
+                        true
+                    }
+
+                    Room.STATUS_CREATED_TURN -> {
+                        myTurn = isCreator
+                        true
+                    }
+
+                    Room.STATUS_JOINTED_TURN -> {
+                        myTurn = !isCreator
+                        true
+                    }
+
+                    Room.STATUS_CREATED_BINGO -> true
+                    Room.STATUS_JOINTED_BINGO -> true
+                }
+            }
+        }
+
+        override fun onCancelled(error: DatabaseError) {
+        }
     }
 
 
