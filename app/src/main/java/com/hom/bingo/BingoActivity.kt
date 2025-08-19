@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -172,13 +173,34 @@ class BingoActivity : AppCompatActivity() {
                     bingo += if (sum == 5) 1 else 0
                     if (bingo > 0) {
                         Log.d(TAG, "onChildChanged: bingo-calude- ${bingo}")
-
+                        FirebaseDatabase.getInstance().getReference("rooms")
+                            .child(roomId).child("status")
+                            .setValue(if (isCreator) Room.STATUS_CREATED_BINGO else Room.STATUS_JOINTED_BINGO)
+                        AlertDialog.Builder(this@BingoActivity)
+                            .setTitle(" End Game ")
+                            .setMessage(" You Win ")
+                            .setIcon(R.drawable.yahoo)
+                            .setPositiveButton("OK") { _, _ ->
+                                endGame()
+                            }
+                            .show()
                     }
                 }
             }
 
         }
         recy.adapter = adapter
+    }
+
+    private fun endGame() {
+        FirebaseDatabase.getInstance().getReference("rooms")
+            .child(roomId).child("status")
+            .removeEventListener(statusListener)
+        if (isCreator) {
+            FirebaseDatabase.getInstance().getReference("rooms")
+                .child(roomId).removeValue()
+        }
+        finish()
     }
 
     class NumberHolder(var view: SignleButtonBinding) : RecyclerView.ViewHolder(view.root) {
@@ -228,8 +250,33 @@ class BingoActivity : AppCompatActivity() {
                         true
                     }
 
-                    Room.STATUS_CREATED_BINGO -> true
-                    Room.STATUS_JOINTED_BINGO -> true
+                    Room.STATUS_CREATED_BINGO -> {
+                        if (!isCreator) {
+                            AlertDialog.Builder(this@BingoActivity)
+                                .setTitle(" End Game ")
+                                .setMessage(" CREATED_BINGO : You Loss ")
+                                .setIcon(R.drawable.crying)
+                                .setPositiveButton("OK") { _, _ ->
+                                    endGame()
+                                }
+                                .show()
+                        }
+                        true
+                    }
+
+                    Room.STATUS_JOINTED_BINGO -> {
+                        if (isCreator) {
+                            AlertDialog.Builder(this@BingoActivity)
+                                .setTitle(" End Game ")
+                                .setMessage(" JOINTED_BINGO : You Loss ")
+                                .setIcon(R.drawable.crying)
+                                .setPositiveButton("OK") { _, _ ->
+                                    endGame()
+                                }
+                                .show()
+                        }
+                        true
+                    }
                 }
             }
         }
